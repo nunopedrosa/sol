@@ -1,0 +1,9 @@
+{
+  "name": "basecentral-sol",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sol — Sun & Shadow Planner",
+  "scripts": {
+    "test": "node tests/solar.mjs && node tests/rules.mjs"
+  }
+}

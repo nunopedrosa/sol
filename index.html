@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en" data-version="1.0.0" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102a43">
+<meta name="description" content="Sol calculates the sun's path, position and shadows for any place on Earth, at any date and time. Works offline; English and European Portuguese.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sol">
+<title>Sol — Sun &amp; Shadow Planner</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" sizes="32x32" href="assets/favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="shared-controls.css?v=1.0.0">
+<link rel="stylesheet" href="app.css?v=1.0.0">
+</head>
+<body>
+<header class="app-header">
+  <a class="brand" href="./" aria-label="Sol">
+    <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <circle cx="20" cy="17" r="8" fill="#f5b301"/>
+      <g stroke="#f5b301" stroke-width="2.2" stroke-linecap="round">
+        <path d="M20 3v4M20 27v4M6 17h4M30 17h4M10 7l3 3M27 24l3 3M30 7l-3 3M13 24l-3 3"/>
+      </g>
+      <path d="M5 33h30" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M17 33h2v-7h-2z" fill="currentColor"/>
+      <path d="M17 33h2l8 4h-4Z" fill="currentColor" opacity=".6"/>
+    </svg>
+    <span>sol<span class="brand-dot">.</span></span>
+  </a>
+  <span class="tagline" data-i18n="tagline">Sun &amp; shadow planner</span>
+  <div class="header-controls">
+    <button id="settings" type="button" class="pwa-control pwa-control-quiet pwa-icon-control" data-i18n-label="settings">
+      <svg class="pwa-icon" aria-hidden="true" focusable="false"><use href="shared-icons.svg#settings"></use></svg>
+    </button>
+    <select id="language" class="pwa-control pwa-control-secondary" aria-label="Language: English">
+      <option value="en">🇬🇧</option>
+      <option value="pt-PT">🇵🇹</option>
+    </select>
+  </div>
+</header>
+
+<main id="main">
+  <div id="error-box" class="error-box" role="alert" hidden>
+    <p id="error-text"></p>
+    <div id="error-actions" class="pwa-actions"><button id="error-dismiss" type="button" class="pwa-control pwa-control-secondary" data-i18n="dismiss">Dismiss</button></div>
+  </div>
+
+  <section class="toolbar-section location-section" aria-labelledby="location-title">
+    <div class="toolbar-head">
+      <div class="place-block">
+        <p class="eyebrow" id="location-title" data-i18n="location">Location</p>
+        <h1 id="place-name">Lisbon, Portugal</h1>
+        <p class="helper" id="place-coords"></p>
+      </div>
+      <div class="pwa-actions location-actions">
+        <button id="use-location" type="button" class="pwa-control pwa-control-secondary">
+          <svg class="pwa-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          <span data-i18n="useMyLocation">Use my location</span>
+        </button>
+        <button id="open-map" type="button" class="pwa-control pwa-control-secondary">
+          <svg class="pwa-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2Z"/><path d="M9 4v14M15 6v14"/></svg>
+          <span data-i18n="map">Map</span>
+        </button>
+        <button id="open-search" type="button" class="pwa-control pwa-control-secondary">
+          <svg class="pwa-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
+          <span data-i18n="search">Search</span>
+        </button>
+        <button id="open-coordinates" type="button" class="pwa-control pwa-control-secondary">
+          <svg class="pwa-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v16H4Z"/><path d="M4 10h16M10 4v16"/></svg>
+          <span data-i18n="coordinates">Coordinates</span>
+        </button>
+      </div>
+    </div>
+    <div class="toolbar-row saved-row">
+      <label class="field field-inline">
+        <span data-i18n="savedPlaces">Saved places</span>
+        <select id="saved-places" class="pwa-control pwa-control-secondary">
+          <option value="" data-i18n="choosePlace">Choose a place</option>
+        </select>
+      </label>
+      <button id="save-place" type="button" class="pwa-control pwa-control-secondary" data-i18n="savePlace">Save place</button>
+      <button id="delete-place" type="button" class="pwa-control pwa-control-danger" data-i18n="deletePlace" hidden>Delete place</button>
+      <span id="saved-note" class="helper"></span>
+    </div>
+  </section>
+
+  <section class="toolbar-section time-section" aria-labelledby="time-title">
+    <div class="toolbar-row time-row">
+      <label class="field">
+        <span id="time-title" data-i18n="date">Date</span>
+        <input id="date" type="date" class="pwa-control" min="1900-01-01" max="2100-12-31">
+      </label>
+      <div class="field time-field">
+        <span data-i18n="time">Time</span>
+        <div class="time-line">
+          <input id="time-range" type="range" min="0" max="1439" step="1" data-i18n-label="time">
+          <input id="time-input" type="time" step="60" class="pwa-control">
+          <button id="now" type="button" class="pwa-control pwa-control-primary" data-i18n="now">Now</button>
+        </div>
+      </div>
+      <div class="field tz-field">
+        <span data-i18n="timezone">Timezone</span>
+        <div class="tz-line">
+          <span id="tz-label"></span>
+          <button id="edit-tz" type="button" class="pwa-control pwa-control-quiet pwa-icon-control" data-i18n-label="changeTimezone">
+            <svg class="pwa-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <p class="helper" id="time-note"></p>
+  </section>
+
+  <nav class="view-tabs" role="tablist" data-i18n-label="viewLabel">
+    <button id="tab-shadow" type="button" role="tab" aria-selected="true" aria-controls="view-shadow" data-view="shadow" data-i18n="shadow">Shadow</button>
+    <button id="tab-path" type="button" role="tab" aria-selected="false" aria-controls="view-path" data-view="path" data-i18n="sunPath">Sun path</button>
+    <button id="tab-timeline" type="button" role="tab" aria-selected="false" aria-controls="view-timeline" data-view="timeline" data-i18n="timeline">Timeline</button>
+    <button id="tab-table" type="button" role="tab" aria-selected="false" aria-controls="view-table" data-view="table" data-i18n="table">Table</button>
+  </nav>
+
+  <section id="view-shadow" class="view" role="tabpanel" aria-labelledby="tab-shadow">
+    <div class="view-head">
+      <h2 data-i18n="shadowCompass">Shadow compass</h2>
+      <div class="pwa-actions view-actions">
+        <button id="save-reading" type="button" class="pwa-control pwa-control-primary" data-i18n="saveReading">Save reading</button>
+        <button id="export-png" type="button" class="pwa-control pwa-control-secondary" data-i18n="exportPng">PNG</button>
+        <button id="export-pdf" type="button" class="pwa-control pwa-control-secondary" data-i18n="exportPdf">PDF</button>
+        <button id="share" type="button" class="pwa-control pwa-control-secondary">
+          <svg class="pwa-icon" aria-hidden="true" focusable="false"><use href="shared-icons.svg#share"></use></svg>
+          <span data-i18n="share">Share</span>
+        </button>
+      </div>
+    </div>
+    <div class="shadow-layout">
+      <div class="diagram-card">
+        <svg id="shadow-svg" viewBox="0 0 600 600" role="img" aria-label="Shadow compass"></svg>
+      </div>
+      <div class="side-controls">
+        <label class="field">
+          <span data-i18n="objectHeight">Object height</span>
+          <span class="unit"><input id="height" type="number" min="0.01" max="10000" step="0.1" inputmode="decimal" class="pwa-control"><span data-i18n="metres">m</span></span>
+        </label>
+        <label class="field">
+          <span data-i18n="width">Width</span>
+          <span class="unit"><input id="width" type="number" min="0.01" max="10000" step="0.1" inputmode="decimal" class="pwa-control"><span data-i18n="metres">m</span></span>
+        </label>
+        <label class="field">
+          <span data-i18n="depth">Depth</span>
+          <span class="unit"><input id="depth" type="number" min="0.01" max="10000" step="0.1" inputmode="decimal" class="pwa-control"><span data-i18n="metres">m</span></span>
+        </label>
+        <label class="field">
+          <span data-i18n="facingBearing">Facing bearing</span>
+          <span class="unit"><input id="bearing" type="number" min="0" max="360" step="1" inputmode="numeric" class="pwa-control"><span data-i18n="degrees">°</span></span>
+        </label>
+        <p class="helper" id="shadow-help"></p>
+        <dl class="readout-list">
+          <div><dt data-i18n="shadowLength">Shadow length</dt><dd id="shadow-length">—</dd></div>
+          <div><dt data-i18n="shadowBearing">Shadow bearing</dt><dd id="shadow-bearing">—</dd></div>
+          <div><dt data-i18n="sunAzimuth">Sun azimuth</dt><dd id="sun-azimuth">—</dd></div>
+          <div><dt data-i18n="sunAltitude">Sun altitude</dt><dd id="sun-altitude">—</dd></div>
+        </dl>
+        <p class="helper" id="shadow-note"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-path" class="view" role="tabpanel" aria-labelledby="tab-path" hidden>
+    <div class="view-head">
+      <h2 data-i18n="sunPathTitle">Sun path</h2>
+      <div class="pwa-actions view-actions">
+        <label class="check"><input id="season-arcs" type="checkbox"> <span data-i18n="seasonArcs">Season arcs</span></label>
+        <button id="export-path-png" type="button" class="pwa-control pwa-control-secondary" data-i18n="exportPng">PNG</button>
+        <button id="export-path-pdf" type="button" class="pwa-control pwa-control-secondary" data-i18n="exportPdf">PDF</button>
+      </div>
+    </div>
+    <div class="diagram-card">
+      <svg id="path-svg" viewBox="0 0 600 600" role="img" aria-label="Sun path"></svg>
+    </div>
+    <p class="helper" id="path-note"></p>
+  </section>
+
+  <section id="view-timeline" class="view" role="tabpanel" aria-labelledby="tab-timeline" hidden>
+    <div class="view-head"><h2 data-i18n="timelineTitle">Sun timeline</h2></div>
+    <div class="timeline-bar" id="timeline-bar" aria-hidden="true"></div>
+    <div class="timeline-labels" id="timeline-labels" aria-hidden="true"></div>
+    <dl class="event-list" id="event-list"></dl>
+    <p class="helper" id="timeline-note"></p>
+  </section>
+
+  <section id="view-table" class="view" role="tabpanel" aria-labelledby="tab-table" hidden>
+    <div class="view-head"><h2 data-i18n="tableTitle">Sun and shadow table</h2></div>
+    <h3 data-i18n="eventsHeading">Events</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th data-i18n="eventColumn">Event</th><th data-i18n="timeColumn">Time</th></tr></thead>
+        <tbody id="events-body"></tbody>
+      </table>
+    </div>
+    <h3 data-i18n="hourlyHeading">Hourly values</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr>
+          <th data-i18n="timeColumn">Time</th>
+          <th data-i18n="azimuthColumn">Azimuth</th>
+          <th data-i18n="altitudeColumn">Altitude</th>
+          <th data-i18n="shadowLengthColumn">Shadow</th>
+          <th data-i18n="shadowBearingColumn">Shadow bearing</th>
+        </tr></thead>
+        <tbody id="hourly-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="history-card">
+    <div class="card-head">
+      <h2 data-i18n="savedReadings">Saved readings</h2>
+      <button id="toggle-history" type="button" class="pwa-control pwa-control-quiet pwa-icon-control" aria-expanded="true" aria-controls="history-body" data-i18n-label="savedReadings">
+        <svg class="pwa-icon" aria-hidden="true" focusable="false"><use href="shared-icons.svg#collapse"></use></svg>
+      </button>
+    </div>
+    <div id="history-body">
+      <div class="pwa-actions"><button id="clear-readings" type="button" class="pwa-control pwa-control-danger" data-i18n="clearReadings" hidden>Clear all readings</button></div>
+      <ul id="readings-list" class="readings-list"></ul>
+      <p class="helper" id="history-empty" data-i18n="noReadings">No saved readings yet.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <span id="app-version"></span>
+  <span id="save-status" role="status"></span>
+  <span id="offline-status" role="status"></span>
+</footer>
+
+<div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+<div id="overlay" class="overlay" hidden>
+  <section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1">
+    <header class="dialog-header">
+      <h2 id="dialog-title"></h2>
+      <button id="dialog-close" type="button" class="pwa-control pwa-control-quiet pwa-icon-control" data-i18n-label="close">
+        <svg class="pwa-icon" aria-hidden="true" focusable="false"><use href="shared-icons.svg#close"></use></svg>
+      </button>
+    </header>
+    <div id="dialog-body" class="dialog-body"></div>
+    <footer id="dialog-actions" class="dialog-actions"></footer>
+  </section>
+</div>
+
+<input type="file" id="backup-file" accept="application/json,.json" hidden>
+
+<noscript><p>Enable JavaScript to use Sol. / Ative o JavaScript para usar o Sol.</p></noscript>
+
+<script src="vendor/tz-lookup.js?v=1.0.0"></script>
+<script src="js/config.js?v=1.0.0"></script>
+<script src="js/geo.js?v=1.0.0"></script>
+<script src="js/solar.js?v=1.0.0"></script>
+<script src="js/shadow.js?v=1.0.0"></script>
+<script src="js/store.js?v=1.0.0"></script>
+<script src="js/i18n.js?v=1.0.0"></script>
+<script src="js/export.js?v=1.0.0"></script>
+<script src="js/pwa.js?v=1.0.0"></script>
+<script src="js/ui.js?v=1.0.0"></script>
+</body>
+</html>

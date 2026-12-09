@@ -1,0 +1,5 @@
+tz-lookup 6.1.25
+Author: The Dark Sky Company
+License: CC0-1.0 (public domain dedication)
+Source: https://github.com/darkskyapp/tz-lookup
+Vendored 2026-12-09.
