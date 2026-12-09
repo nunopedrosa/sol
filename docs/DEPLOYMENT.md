@@ -6,6 +6,9 @@ performed by this project.
 ## Destination
 
 - Expected public site: `https://sol.basecentral.link`
+- The toolbox catalogue now lists the app as `sol` in `../pwa/apps.txt`, and
+  `../pwa/index.html` plus `../pwa/docs/APPS.md` were regenerated. Publish the
+  catalogue separately from the app; both deployments point at this URL.
 - Default local destination: `$HOME/sol.basecentral.link` (override with
   `DEPLOY_SITE` or the command argument).
 - The source checkout must be its own clean Git checkout with an upstream
