@@ -95,6 +95,9 @@ app's stricter requirements; app-specific rules stay in this file.
 - Use the shared local control kit and SVG icon family. Keep 44 × 44 CSS-pixel
   touch targets, no page-level horizontal scrolling, 2 px control and 4 px panel
   corners, the shared helper font and localized accessible names.
+- Keep the app a single-screen shell: the page itself must not scroll. Put
+  secondary controls in dialogs or tabs, and let only bounded panes such as the
+  hourly table, dialog bodies and long reading lists scroll internally.
 - English and European Portuguese cover the complete interface, including
   dynamic errors, event names, table headings, dialogs, help and diagnostics.
 - Theme options are light, dark and system. They are preferences and are

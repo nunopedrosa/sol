@@ -12,12 +12,16 @@ at any date and time.
   optional June solstice, December solstice and equinox arcs.
 - **Timeline** — sunrise, sunset, solar noon, golden and blue hours, and
   civil/nautical/astronomical twilight.
-- **Table** — event times and hourly azimuth, altitude and shadow values.
+- **Table** — event times and hourly azimuth, altitude and shadow values,
+  grouped into 6-hour blocks.
 - **Saved places and readings** — named locations and timestamped planning
   notes, stored on the device.
 - **Backups, PNG/PDF and share links** — a complete JSON backup with a checked
   “Restore preferences” option, local diagram export, and a link that encodes
   the current place, date and time.
+- **Single-screen shell** — the app fills the viewport with no page scrolling.
+  Location, date/time, object size and saved readings open in dialogs; long
+  lists scroll only inside their own bounded pane.
 
 ## Privacy and connectivity
 

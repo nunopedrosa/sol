@@ -1,6 +1,6 @@
 # Sol verification
 
-Last updated: 2026-12-09, app version 1.0.0.
+Last updated: 2026-12-10, app version 1.1.0.
 
 ## Automated checks run
 
@@ -39,9 +39,13 @@ Playwright with an installed Chrome/Chromium:
 - the app loads with no console or page errors;
 - the shadow compass, sun path, timeline and table render;
 - English/Portuguese switching updates the interface and document title;
-- date and time changes recalculate the readouts;
-- coordinates, saved places and saved readings work; deleting a reading offers
-  Undo and restores it;
+- date and time changes recalculate the readouts; the date/time dialog updates
+  the context bar, and “Now” is available there;
+- object dimensions can be edited in the object dialog;
+- coordinates, saved places and saved readings open in dialogs; deleting a
+  reading offers Undo and restores it;
+- the table switches between the event list and 6-hour hourly blocks, and all
+  24 hours are reachable;
 - a second window that changes saved data raises a visible conflict, reports
   “Not saved”, and can reload the latest data without overwriting it;
 - JSON backup export and re-import preview work;
@@ -52,15 +56,18 @@ Playwright with an installed Chrome/Chromium:
 - the map loads with OpenStreetMap tiles when online;
 - offline place search reports that a connection is needed;
 - the service worker reaches “Ready offline”;
-- the page has no horizontal overflow at 320, 375, 768 and 1100 px.
+- the page has no horizontal overflow and no page-level vertical scrolling at
+  320×568, 375×667, 667×375, 768×1024 and 1100×950 px.
 
-Observed on 2026-12-09 with Chrome headless on macOS and `http://127.0.0.1:8765`:
+Observed on 2026-12-10 with Chrome headless on macOS and a local HTTP server:
 all checks passed; no console errors.
 
 ## Not yet verified
 
 - Physical iPhone 6 running iOS 12.5.x / Safari 12, in Safari and from the Home
-  Screen. Desktop Chromium is not evidence for that target.
+  Screen. Desktop Chromium is not evidence for that target. In particular, the
+  single-screen shell uses `window.innerHeight` to follow Safari’s visible
+  viewport; that behaviour is not device-verified.
 - The actual filesystem download flow on iOS Safari and Home Screen mode. The app
   provides ordinary downloads, `navigator.share` where available and clipboard
   fallbacks, but device behaviour is untested.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 — 2026-12-10
+
+- Single-screen shell: the app fills the visible viewport and the page no longer
+  scrolls. Location, date/time, object size, timezone and saved readings moved
+  into focused dialogs.
+- Compact context bar with current place, date/time, Now and timezone offset;
+  saved places and readings are reached from the header.
+- Hourly table split into 00–06, 06–12, 12–18 and 18–24 blocks; event times use
+  a compact two-column list.
+- Landscape layout keeps the compass and readouts side by side on short screens.
+- Updated English and European Portuguese labels and browser checks for the new
+  layout and dialogs.
+
 ## 1.0.0 — 2026-12-09
 
 - Initial static, buildless PWA.

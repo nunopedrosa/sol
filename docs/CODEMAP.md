@@ -16,7 +16,7 @@ Paths are relative to the app root.
 | `js/i18n.js` | English and European Portuguese catalogues and language selection. |
 | `js/export.js` | Local PNG/PDF/JSON downloads, clipboard fallback and Web Share fallback. |
 | `js/pwa.js` | Service worker registration, controlled updates, install prompt, cache status and diagnostics. |
-| `js/ui.js` | All screens: location, time, shadow compass, sun path, timeline, table, history, settings and dialogs. |
+| `js/ui.js` | All screens: the fixed app shell, shadow compass, sun path, timeline, paginated table, location/time/object/readings dialogs, settings and error handling. |
 | `vendor/tz-lookup.js` | Bundled offline timezone lookup (CC0). |
 | `vendor/leaflet/` | Vendored Leaflet 1.9.4 for the optional online map picker. |
 | `shared-controls.css`, `shared-icons.svg`, `shared-chevron.svg` | Vendored shared control kit. Do not hand-edit; use `pwa/scripts/sync-controls.py`. |

@@ -70,7 +70,14 @@ def main():
             page.wait_for_timeout(300)
             assert "Sol" in page.title()
             assert page.eval_on_selector("#shadow-svg", "node => node.children.length") > 5
+
+            page.click("#open-time")
+            page.wait_for_timeout(150)
+            page.eval_on_selector("#time-range", "node => { node.value = 720; node.dispatchEvent(new Event('input', {bubbles: true})); }")
+            page.wait_for_timeout(200)
             assert page.inner_text("#shadow-length") not in ("", "—")
+            assert "12:00" in page.inner_text("#date-time-label")
+            page.click("#dialog-close")
 
             page.select_option("#language", "pt-PT")
             page.wait_for_timeout(250)
@@ -78,16 +85,26 @@ def main():
             page.select_option("#language", "en")
             page.wait_for_timeout(250)
 
+            page.click("#open-time")
+            page.wait_for_timeout(150)
             page.eval_on_selector("#time-range", "node => { node.value = 480; node.dispatchEvent(new Event('input', {bubbles: true})); }")
             page.wait_for_timeout(200)
             assert page.inner_text("#shadow-length") not in ("", "—")
+            assert "08:00" in page.inner_text("#date-time-label")
+            page.click("#dialog-close")
 
             page.click("#tab-timeline")
             assert page.eval_on_selector_all("#timeline-bar .timeline-seg", "nodes => nodes.length") >= 1
             assert page.eval_on_selector_all("#event-list > div", "nodes => nodes.length") >= 8
             page.click("#tab-table")
-            assert page.eval_on_selector_all("#events-body tr", "nodes => nodes.length") >= 8
-            assert page.eval_on_selector_all("#hourly-body tr", "nodes => nodes.length") == 24
+            assert page.eval_on_selector_all("#events-body > div", "nodes => nodes.length") >= 8
+            page.click("#table-hourly-tab")
+            page.wait_for_timeout(150)
+            assert page.eval_on_selector_all("#hourly-body tr", "nodes => nodes.length") == 6
+            page.click("#hour-periods button[data-start='12']")
+            page.wait_for_timeout(150)
+            assert page.inner_text("#hourly-body tr:first-child td:first-child") == "12:00"
+            page.click("#table-events-tab")
             page.click("#tab-shadow")
 
             page.click("#save-reading")
@@ -96,6 +113,8 @@ def main():
             fields[1].fill("Automated note")
             page.click("#dialog-actions button:last-child")
             page.wait_for_timeout(250)
+            page.click("#open-readings")
+            page.wait_for_timeout(150)
             assert page.eval_on_selector_all("#readings-list li", "nodes => nodes.length") == 1
 
             page.click("#readings-list li button")
@@ -106,12 +125,15 @@ def main():
             page.click("#notice .notice-action")
             page.wait_for_timeout(250)
             assert page.eval_on_selector_all("#readings-list li", "nodes => nodes.length") == 1
+            page.click("#dialog-close")
 
+            page.click("#open-location")
             page.click("#save-place")
             page.fill("#dialog-body input", "Smoke place")
             page.click("#dialog-actions button:last-child")
             page.wait_for_timeout(250)
             assert page.eval_on_selector_all("#saved-places option", "nodes => nodes.length") == 2
+            page.click("#dialog-close")
 
             page.click("#settings")
             page.wait_for_timeout(250)
@@ -143,6 +165,7 @@ def main():
             page.wait_for_timeout(600)
             assert page.inner_text("#place-name") != ""
 
+            page.click("#open-location")
             page.click("#open-map")
             page.wait_for_selector(".leaflet-container", timeout=10000)
             assert page.eval_on_selector_all(".leaflet-container", "nodes => nodes.length") == 1
@@ -153,19 +176,24 @@ def main():
             other.on("pageerror", lambda error: errors.append("pageerror: " + str(error)))
             other.goto(base, wait_until="networkidle")
             other.wait_for_timeout(700)
+            page.click("#open-location")
             page.click("#save-place")
             page.fill("#dialog-body input", "Conflict place")
             page.click("#dialog-actions button:last-child")
             page.wait_for_timeout(500)
+            page.click("#dialog-close")
             assert other.is_visible("#error-box")
             assert other.inner_text("#save-status") == "Not saved"
             assert other.eval_on_selector_all("#error-actions button", "nodes => nodes.length") >= 3
             other.click("#error-actions button:nth-child(2)")
             other.wait_for_timeout(400)
+            other.click("#open-location")
+            other.wait_for_timeout(200)
             assert "Conflict place" in other.eval_on_selector_all("#saved-places option", "nodes => nodes.map(n => n.textContent)")
             other.close()
 
             context.set_offline(True)
+            page.click("#open-location")
             page.click("#open-search")
             page.wait_for_timeout(200)
             page.fill("#dialog-body input[type=search]", "Lisbon")
@@ -176,12 +204,27 @@ def main():
             page.click("#dialog-close")
             context.set_offline(False)
 
-            for width in (320, 375, 768, 1100):
-                page.set_viewport_size({"width": width, "height": 900})
+            for width, height in ((320, 568), (375, 667), (667, 375), (768, 1024), (1100, 950)):
+                page.set_viewport_size({"width": width, "height": height})
                 page.wait_for_timeout(150)
-                scroll_width = page.evaluate("document.documentElement.scrollWidth")
                 inner_width = page.evaluate("window.innerWidth")
-                assert scroll_width <= inner_width + 1, (width, scroll_width, inner_width)
+                inner_height = page.evaluate("window.innerHeight")
+                for view in ("shadow", "path", "timeline", "table"):
+                    page.click("#tab-" + view)
+                    page.wait_for_timeout(100)
+                    scroll_width = page.evaluate("document.documentElement.scrollWidth")
+                    scroll_height = page.evaluate("document.documentElement.scrollHeight")
+                    assert scroll_width <= inner_width + 1, (width, height, view, scroll_width, inner_width)
+                    assert scroll_height <= inner_height + 1, (width, height, view, scroll_height, inner_height)
+                page.click("#table-hourly-tab")
+                page.wait_for_timeout(100)
+                scroll_width = page.evaluate("document.documentElement.scrollWidth")
+                scroll_height = page.evaluate("document.documentElement.scrollHeight")
+                assert scroll_width <= inner_width + 1, (width, height, "hourly", scroll_width, inner_width)
+                assert scroll_height <= inner_height + 1, (width, height, "hourly", scroll_height, inner_height)
+                page.click("#table-events-tab")
+                page.click("#tab-shadow")
+                assert page.is_visible("#shadow-svg")
 
             context.close()
             browser.close()

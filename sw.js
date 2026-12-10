@@ -1,7 +1,7 @@
 /* Sol offline shell. Bump VERSION together with js/config.js, HTML queries and manifest. */
 'use strict';
 
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 var CACHE = 'sol-' + VERSION;
 var ASSETS = [
   'index.html',

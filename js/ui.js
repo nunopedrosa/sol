@@ -6,7 +6,8 @@
   var state;
   var currentLang;
   var currentView = 'shadow';
-  var historyOpen = true;
+  var tableMode = 'events';
+  var tableHourStart = 0;
   var savedPlaceId = '';
   var noticeTimer = null;
   var saveTimer = null;
@@ -74,6 +75,77 @@
   }
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  function setText(id, value) {
+    var node = $(id);
+    if (node) { node.textContent = value; }
+  }
+
+  function setValue(id, value) {
+    var node = $(id);
+    if (node) { node.value = value; }
+  }
+
+  function setHidden(id, hidden) {
+    var node = $(id);
+    if (node) { node.hidden = !!hidden; }
+  }
+
+  function shortOffset(minutes) {
+    return SolGeo.formatOffset(minutes)
+      .replace(/:00$/, '')
+      .replace(/([+-])0(\d)$/, '$1$2');
+  }
+
+  function placeLabel() {
+    var c = state.current;
+    return c.place || (num(c.lat, 4) + '°, ' + num(c.lon, 4) + '°');
+  }
+
+  function dateTimeLabel() {
+    var c = state.current;
+    var dp = parseDate(c.date);
+    var time = currentTimeParts();
+    var dateText = c.date;
+    try {
+      dateText = new Intl.DateTimeFormat(currentLang, {
+        weekday: 'short', day: 'numeric', month: 'short'
+      }).format(new Date(dp.year, dp.month - 1, dp.day));
+    } catch (e) {
+      dateText = c.date;
+    }
+    return dateText + ' · ' + pad(time.hour) + ':' + pad(time.minute);
+  }
+
+  function updateContext() {
+    var time = currentTimeParts();
+    var label = dateTimeLabel();
+    setText('date-time-label', label);
+    setText('tz-chip', shortOffset(effectiveOffset(time.hour, time.minute)));
+    setText('place-name', placeLabel());
+    setText('tz-label', timezoneLabel());
+    setText('time-note', t('timesUseZone', { zone: timezoneLabel() }));
+    var timeButton = $('open-time');
+    if (timeButton) {
+      timeButton.setAttribute('aria-label', t('dateTimeTitle') + ': ' + label);
+    }
+    var placeButton = $('open-location');
+    if (placeButton) {
+      placeButton.setAttribute('aria-label', t('location') + ': ' + placeLabel());
+    }
+    var tzButton = $('edit-tz');
+    if (tzButton) {
+      tzButton.setAttribute('aria-label', t('timezone') + ': ' + timezoneLabel());
+      tzButton.setAttribute('title', timezoneLabel());
+    }
+  }
+
+  function fieldControl(labelKey, control) {
+    var label = el('label', 'field');
+    label.appendChild(el('span', '', t(labelKey)));
+    label.appendChild(control);
+    return label;
+  }
 
   function palette() {
     var dark = document.documentElement.getAttribute('data-theme-effective') === 'dark';
@@ -320,6 +392,10 @@
     notice(t('dataReloaded'));
   }
 
+  function setViewportHeight() {
+    document.documentElement.style.setProperty('--app-height', global.innerHeight + 'px');
+  }
+
   function applyTheme() {
     var preference = state.settings.theme || 'system';
     var effective = preference;
@@ -362,20 +438,18 @@
   function syncInputs() {
     var c = state.current;
     var time = currentTimeParts();
-    $('date').value = c.date;
-    $('time-range').value = time.minutes;
-    $('time-input').value = pad(time.hour) + ':' + pad(time.minute);
-    $('height').value = c.height;
-    $('width').value = c.width;
-    $('depth').value = c.depth;
-    $('bearing').value = c.bearing;
-    $('season-arcs').checked = state.settings.seasonArcs !== false;
-    $('place-name').textContent = c.place || (num(c.lat, 4) + '°, ' + num(c.lon, 4) + '°');
-    $('place-coords').textContent = num(c.lat, 4) + '°, ' + num(c.lon, 4) + '°';
-    $('tz-label').textContent = timezoneLabel();
-    $('time-note').textContent = t('timesUseZone', { zone: timezoneLabel() });
-    $('saved-note').textContent = '';
-    $('delete-place').hidden = !savedPlaceId;
+    setValue('date', c.date);
+    setValue('time-range', time.minutes);
+    setValue('time-input', pad(time.hour) + ':' + pad(time.minute));
+    setValue('height', c.height);
+    setValue('width', c.width);
+    setValue('depth', c.depth);
+    setValue('bearing', c.bearing);
+    var arcs = $('season-arcs');
+    if (arcs) { arcs.checked = state.settings.seasonArcs !== false; }
+    setHidden('delete-place', !savedPlaceId);
+    setText('place-coords', num(c.lat, 4) + '°, ' + num(c.lon, 4) + '°');
+    updateContext();
   }
 
   function renderAll() {
@@ -388,31 +462,30 @@
   }
 
   function updateReadouts(data) {
-    var c = state.current;
     var p = data.position;
     var s = data.shadow;
-    $('sun-azimuth').textContent = num(p.azimuth, 1) + '°';
-    $('sun-altitude').textContent = num(p.altitude, 1) + '°';
+    setText('sun-azimuth', num(p.azimuth, 1) + '°');
+    setText('sun-altitude', num(p.altitude, 1) + '°');
     if (s) {
-      $('shadow-length').textContent = num(s.length, s.length >= 100 ? 0 : 2) + ' ' + t('metres');
-      $('shadow-bearing').textContent = num(s.direction, 1) + '°';
-      $('shadow-note').textContent = t('shadowSummary', {
-        length: num(s.length, s.length >= 100 ? 0 : 1) + ' ' + t('metres'),
-        bearing: num(s.direction, 0) + '°'
-      });
+      setText('shadow-length', num(s.length, s.length >= 100 ? 0 : 2) + ' ' + t('metres'));
+      setText('shadow-bearing', num(s.direction, 1) + '°');
+      setHidden('shadow-note', true);
+      setText('shadow-note', '');
     } else {
-      $('shadow-length').textContent = '—';
-      $('shadow-bearing').textContent = '—';
-      $('shadow-note').textContent = t('sunBelowHorizon');
+      setText('shadow-length', '—');
+      setText('shadow-bearing', '—');
+      setText('shadow-note', t('sunBelowHorizon'));
+      setHidden('shadow-note', false);
     }
-    $('height').setAttribute('aria-label', t('objectHeight'));
-    $('width').setAttribute('aria-label', t('width'));
-    $('depth').setAttribute('aria-label', t('depth'));
-    $('bearing').setAttribute('aria-label', t('facingBearing'));
-    $('tz-label').textContent = timezoneLabel();
-    $('time-note').textContent = t('timesUseZone', { zone: timezoneLabel() });
-    $('place-name').textContent = c.place || (num(c.lat, 4) + '°, ' + num(c.lon, 4) + '°');
-    $('place-coords').textContent = num(c.lat, 4) + '°, ' + num(c.lon, 4) + '°';
+    var labelled = { height: 'objectHeight', width: 'width', depth: 'depth', bearing: 'facingBearing' };
+    for (var key in labelled) {
+      if (Object.prototype.hasOwnProperty.call(labelled, key)) {
+        var node = $(key);
+        if (node) { node.setAttribute('aria-label', t(labelled[key])); }
+      }
+    }
+    setText('place-coords', num(state.current.lat, 4) + '°, ' + num(state.current.lon, 4) + '°');
+    updateContext();
   }
 
   function textNode(parent, x, y, text, attrs) {
@@ -689,6 +762,7 @@
   function renderTable(data) {
     var eventsBody = $('events-body');
     var hourlyBody = $('hourly-body');
+    if (!eventsBody || !hourlyBody) { return; }
     clear(eventsBody);
     clear(hourlyBody);
     var e = data.events;
@@ -706,15 +780,16 @@
       [t('astronomicalDusk'), e.astronomicalDusk]
     ];
     for (var i = 0; i < eventRows.length; i += 1) {
-      var tr = el('tr');
-      tr.appendChild(el('td', '', eventRows[i][0]));
-      tr.appendChild(el('td', '', formatEvent(eventRows[i][1])));
+      var tr = el('div');
+      tr.appendChild(el('dt', '', eventRows[i][0]));
+      tr.appendChild(el('dd', '', formatEvent(eventRows[i][1])));
       eventsBody.appendChild(tr);
     }
 
     var c = state.current;
     var dp = data.dateParts;
-    for (var hour = 0; hour < 24; hour += 1) {
+    var start = Math.max(0, Math.min(18, tableHourStart));
+    for (var hour = start; hour < start + 6 && hour < 24; hour += 1) {
       var offset = effectiveOffset(hour, 0);
       var position = SolSolar.positionAtLocal(dp.year, dp.month, dp.day, hour, 0, c.lat, c.lon, offset);
       var shadow = SolShadow.forSun(position, c.height, c.width, c.depth, c.bearing);
@@ -722,9 +797,23 @@
       row.appendChild(el('td', '', pad(hour) + ':00'));
       row.appendChild(el('td', '', num(position.azimuth, 1) + '°'));
       row.appendChild(el('td', '', num(position.altitude, 1) + '°'));
-      row.appendChild(el('td', '', shadow ? num(shadow.length, shadow.length >= 100 ? 0 : 1) + ' ' + t('metres') : t('belowHorizon')));
+      row.appendChild(el('td', '', shadow ? num(shadow.length, shadow.length >= 100 ? 0 : 1) + ' ' + t('metres') : t('noShadow')));
       row.appendChild(el('td', '', shadow ? num(shadow.direction, 1) + '°' : '—'));
       hourlyBody.appendChild(row);
+    }
+
+    var eventsPanel = $('table-events-panel');
+    var hourlyPanel = $('table-hourly-panel');
+    if (eventsPanel) { eventsPanel.hidden = tableMode !== 'events'; }
+    if (hourlyPanel) { hourlyPanel.hidden = tableMode !== 'hourly'; }
+    var eventsTab = $('table-events-tab');
+    var hourlyTab = $('table-hourly-tab');
+    if (eventsTab) { eventsTab.setAttribute('aria-pressed', tableMode === 'events' ? 'true' : 'false'); }
+    if (hourlyTab) { hourlyTab.setAttribute('aria-pressed', tableMode === 'hourly' ? 'true' : 'false'); }
+    var periods = document.querySelectorAll('#hour-periods button');
+    for (var p = 0; p < periods.length; p += 1) {
+      var pressed = parseInt(periods[p].getAttribute('data-start'), 10) === start;
+      periods[p].setAttribute('aria-pressed', pressed ? 'true' : 'false');
     }
   }
 
@@ -762,6 +851,7 @@
 
   function renderSavedPlaces(selected) {
     var select = $('saved-places');
+    if (!select) { return; }
     var keep = selected !== undefined ? selected : savedPlaceId;
     clear(select);
     var none = el('option', '', t('choosePlace'));
@@ -774,15 +864,16 @@
     }
     select.value = keep || '';
     savedPlaceId = select.value;
-    $('delete-place').hidden = !savedPlaceId;
-    $('saved-note').textContent = '';
+    setHidden('delete-place', !savedPlaceId);
+    setText('saved-note', state.locations.length ? '' : t('noSavedPlaces'));
   }
 
   function renderReadings() {
     var list = $('readings-list');
+    if (!list) { return; }
     clear(list);
-    $('history-empty').hidden = state.readings.length > 0;
-    $('clear-readings').hidden = state.readings.length === 0;
+    setHidden('readings-empty', state.readings.length > 0);
+    setHidden('clear-readings', state.readings.length === 0);
     for (var i = state.readings.length - 1; i >= 0; i -= 1) {
       var reading = state.readings[i];
       var item = el('li');
@@ -811,7 +902,7 @@
               return true;
             });
             saveNow();
-            renderReadings();
+            openReadingsDialog();
             if (removed) {
               noticeAction(t('readingDeleted'), t('undo'), function () {
                 if (state.readings.length >= SolStore.MAX_READINGS) {
@@ -834,9 +925,241 @@
     }
   }
 
-  function updateSavedControls() {
-    var button = $('save-reading');
-    if (button) { button.disabled = false; }
+  function useDeviceLocation() {
+    if (!global.navigator.geolocation) {
+      showError(t('locationUnavailable'));
+      return;
+    }
+    global.navigator.geolocation.getCurrentPosition(function (position) {
+      applyLocation(position.coords.latitude, position.coords.longitude, '');
+      notice(t('locationFound'));
+    }, function (error) {
+      if (error && error.code === 1) { showError(t('locationDenied')); }
+      else if (error && error.code === 3) { showError(t('locationTimeout')); }
+      else { showError(t('locationUnavailable')); }
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  }
+
+  function setNow() {
+    var c = state.current;
+    var parts;
+    if (!c.autoTz && c.offset !== null && c.offset !== undefined) {
+      var shifted = new Date(Date.now() + c.offset * 60000);
+      parts = {
+        year: shifted.getUTCFullYear(), month: shifted.getUTCMonth() + 1, day: shifted.getUTCDate(),
+        hour: shifted.getUTCHours(), minute: shifted.getUTCMinutes()
+      };
+    } else if (c.tz) {
+      parts = SolGeo.nowParts(c.tz);
+    } else {
+      var local = new Date();
+      parts = {
+        year: local.getFullYear(), month: local.getMonth() + 1, day: local.getDate(),
+        hour: local.getHours(), minute: local.getMinutes()
+      };
+    }
+    c.date = dateValue(parts);
+    c.minutes = parts.hour * 60 + parts.minute;
+    syncInputs();
+    renderAll();
+    scheduleSave();
+  }
+
+  function openLocationDialog() {
+    var c = state.current;
+    var body = el('div');
+    body.appendChild(el('p', 'dialog-place-name', placeLabel()));
+    body.appendChild(el('p', 'helper', num(c.lat, 4) + '°, ' + num(c.lon, 4) + '°'));
+
+    var grid = el('div', 'location-grid');
+    var gps = dialogButton(t('useMyLocation'), 'pwa-control-secondary', useDeviceLocation);
+    gps.id = 'use-location';
+    var mapButton = dialogButton(t('map'), 'pwa-control-secondary', openMap);
+    mapButton.id = 'open-map';
+    var searchButton = dialogButton(t('search'), 'pwa-control-secondary', openSearch);
+    searchButton.id = 'open-search';
+    var coordsButton = dialogButton(t('coordinates'), 'pwa-control-secondary', openCoordinates);
+    coordsButton.id = 'open-coordinates';
+    grid.appendChild(gps);
+    grid.appendChild(mapButton);
+    grid.appendChild(searchButton);
+    grid.appendChild(coordsButton);
+    body.appendChild(grid);
+
+    var saved = el('div', 'saved-block');
+    var label = el('label', 'field');
+    label.appendChild(el('span', '', t('savedPlaces')));
+    var select = document.createElement('select');
+    select.id = 'saved-places';
+    select.className = 'pwa-control pwa-control-secondary';
+    select.addEventListener('change', function () {
+      loadPlace(this.value);
+    });
+    label.appendChild(select);
+    saved.appendChild(label);
+
+    var actions = el('div', 'saved-actions');
+    var save = dialogButton(t('savePlace'), 'pwa-control-secondary', savePlaceDialog);
+    save.id = 'save-place';
+    var remove = dialogButton(t('deletePlace'), 'pwa-control-danger', deletePlace);
+    remove.id = 'delete-place';
+    remove.hidden = !savedPlaceId;
+    actions.appendChild(save);
+    actions.appendChild(remove);
+    saved.appendChild(actions);
+    var note = el('p', 'helper');
+    note.id = 'saved-note';
+    saved.appendChild(note);
+    body.appendChild(saved);
+
+    openDialog('location', function (container) {
+      container.appendChild(body);
+    }, [dialogButton(t('close'), 'pwa-control-secondary', closeDialog)]);
+    renderSavedPlaces();
+    updateContext();
+  }
+
+  function openTimeDialog() {
+    var c = state.current;
+    var time = currentTimeParts();
+    var date = document.createElement('input');
+    date.type = 'date';
+    date.id = 'date';
+    date.className = 'pwa-control';
+    date.min = '1900-01-01';
+    date.max = '2100-12-31';
+    date.value = c.date;
+    date.addEventListener('change', function () {
+      if (!SolStore.validDate(this.value)) { return; }
+      state.current.date = this.value;
+      syncInputs();
+      renderAll();
+      scheduleSave();
+    });
+
+    var range = document.createElement('input');
+    range.type = 'range';
+    range.id = 'time-range';
+    range.min = '0';
+    range.max = '1439';
+    range.step = '1';
+    range.value = time.minutes;
+    range.setAttribute('aria-label', t('time'));
+    range.addEventListener('input', function () {
+      state.current.minutes = parseInt(this.value, 10) || 0;
+      setValue('time-input', pad(Math.floor(state.current.minutes / 60)) + ':' + pad(state.current.minutes % 60));
+      renderAll();
+      scheduleSave();
+    });
+
+    var timeInput = document.createElement('input');
+    timeInput.type = 'time';
+    timeInput.id = 'time-input';
+    timeInput.step = '60';
+    timeInput.className = 'pwa-control';
+    timeInput.value = pad(time.hour) + ':' + pad(time.minute);
+    timeInput.addEventListener('change', function () {
+      var match = /^(\d{1,2}):(\d{2})$/.exec(this.value);
+      if (!match) { return; }
+      var hour = Math.max(0, Math.min(23, parseInt(match[1], 10)));
+      var minute = Math.max(0, Math.min(59, parseInt(match[2], 10)));
+      state.current.minutes = hour * 60 + minute;
+      setValue('time-range', state.current.minutes);
+      renderAll();
+      scheduleSave();
+    });
+
+    var body = el('div');
+    body.appendChild(fieldControl('date', date));
+    var timeField = el('div', 'field');
+    timeField.appendChild(el('span', '', t('time')));
+    timeField.appendChild(range);
+    var row = el('div', 'time-input-row');
+    row.appendChild(timeInput);
+    timeField.appendChild(row);
+    body.appendChild(timeField);
+    var note = el('p', 'helper');
+    note.id = 'time-note';
+    body.appendChild(note);
+
+    openDialog('dateTimeTitle', function (container) {
+      container.appendChild(body);
+    }, [
+      dialogButton(t('close'), 'pwa-control-secondary', closeDialog),
+      dialogButton(t('now'), 'pwa-control-primary', setNow)
+    ]);
+    updateContext();
+  }
+
+  function openObjectDialog() {
+    var c = state.current;
+    var definitions = [
+      ['height', 'objectHeight'],
+      ['width', 'width'],
+      ['depth', 'depth'],
+      ['bearing', 'facingBearing']
+    ];
+    var grid = el('div', 'object-grid');
+    for (var i = 0; i < definitions.length; i += 1) {
+      var key = definitions[i][0];
+      var input = document.createElement('input');
+      input.type = 'number';
+      input.id = key;
+      input.className = 'pwa-control';
+      input.setAttribute('inputmode', key === 'bearing' ? 'numeric' : 'decimal');
+      input.step = key === 'bearing' ? '1' : '0.1';
+      input.min = key === 'bearing' ? '0' : '0.01';
+      input.max = key === 'bearing' ? '360' : '10000';
+      input.value = c[key];
+      input.setAttribute('aria-label', t(definitions[i][1]));
+      (function (id) {
+        input.addEventListener('input', function () {
+          var value = parseFloat(this.value);
+          if (!isFinite(value)) { return; }
+          if (id === 'bearing') {
+            value = Math.max(0, Math.min(360, value));
+          } else if (value <= 0 || value > 10000) {
+            return;
+          }
+          state.current[id] = value;
+          if (id === 'bearing' && value !== parseFloat(this.value)) {
+            this.value = value;
+          }
+          renderAll();
+          scheduleSave();
+          clearError();
+        });
+      })(key);
+      var field = fieldControl(definitions[i][1], input);
+      grid.appendChild(field);
+    }
+
+    var body = el('div');
+    body.appendChild(grid);
+    body.appendChild(el('p', 'helper', t('objectHint')));
+
+    openDialog('objectTitle', function (container) {
+      container.appendChild(body);
+    }, [dialogButton(t('close'), 'pwa-control-secondary', closeDialog)]);
+  }
+
+  function openReadingsDialog() {
+    var body = el('div');
+    var actions = el('div', 'pwa-actions');
+    var clearButton = dialogButton(t('clearReadings'), 'pwa-control-danger', clearReadings);
+    clearButton.id = 'clear-readings';
+    actions.appendChild(clearButton);
+    body.appendChild(actions);
+    var list = el('ul', 'readings-list');
+    list.id = 'readings-list';
+    body.appendChild(list);
+    var empty = el('p', 'helper', t('noReadings'));
+    empty.id = 'readings-empty';
+    body.appendChild(empty);
+    openDialog('savedReadings', function (container) {
+      container.appendChild(body);
+    }, [dialogButton(t('close'), 'pwa-control-secondary', closeDialog)]);
+    renderReadings();
   }
 
   function switchView(view) {
@@ -1282,10 +1605,10 @@
       }
       state.locations.push(place);
       saveNow();
-      renderSavedPlaces(place.id);
       savedPlaceId = place.id;
-      $('delete-place').hidden = false;
+      setHidden('delete-place', false);
       notice(t('placeSaved'));
+      setTimeout(openLocationDialog, 0);
     });
   }
 
@@ -1300,7 +1623,7 @@
       });
       savedPlaceId = '';
       saveNow();
-      renderSavedPlaces('');
+      openLocationDialog();
       if (removed) {
         noticeAction(t('placeDeleted'), t('undo'), function () {
           state.locations.push(removed);
@@ -1317,7 +1640,7 @@
       if (state.locations[i].id === id) { place = state.locations[i]; break; }
     }
     savedPlaceId = id || '';
-    $('delete-place').hidden = !savedPlaceId;
+    setHidden('delete-place', !savedPlaceId);
     if (!place) { return; }
     var c = state.current;
     c.lat = place.lat;
@@ -1405,7 +1728,7 @@
       var removed = state.readings.slice(0);
       state.readings = [];
       saveNow();
-      renderReadings();
+      openReadingsDialog();
       if (removed.length) {
         noticeAction(t('readingDeleted'), t('undo'), function () {
           state.readings = removed;
@@ -1900,103 +2223,34 @@
     $('language').addEventListener('change', function () {
       setLanguage(this.value, true);
     });
-    $('use-location').addEventListener('click', function () {
-      if (!global.navigator.geolocation) {
-        showError(t('locationUnavailable'));
-        return;
-      }
-      if (global.navigator.onLine === false) {
-        /* Geolocation can work offline; proceed. */
-      }
-      global.navigator.geolocation.getCurrentPosition(function (position) {
-        applyLocation(position.coords.latitude, position.coords.longitude, '');
-        notice(t('locationFound'));
-      }, function (error) {
-        if (error && error.code === 1) { showError(t('locationDenied')); }
-        else if (error && error.code === 3) { showError(t('locationTimeout')); }
-        else { showError(t('locationUnavailable')); }
-      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
-    });
-    $('open-map').addEventListener('click', openMap);
-    $('open-search').addEventListener('click', openSearch);
-    $('open-coordinates').addEventListener('click', openCoordinates);
+    $('open-location').addEventListener('click', openLocationDialog);
+    $('open-readings').addEventListener('click', openReadingsDialog);
+    $('open-time').addEventListener('click', openTimeDialog);
+    $('open-object').addEventListener('click', openObjectDialog);
     $('edit-tz').addEventListener('click', openTimezone);
-    $('save-place').addEventListener('click', savePlaceDialog);
-    $('delete-place').addEventListener('click', deletePlace);
-    $('saved-places').addEventListener('change', function () {
-      loadPlace(this.value);
-    });
-
-    $('date').addEventListener('change', function () {
-      if (!SolStore.validDate(this.value)) { return; }
-      state.current.date = this.value;
-      syncInputs();
-      renderAll();
-      scheduleSave();
-    });
-    $('time-range').addEventListener('input', function () {
-      state.current.minutes = parseInt(this.value, 10) || 0;
-      $('time-input').value = pad(Math.floor(state.current.minutes / 60)) + ':' + pad(state.current.minutes % 60);
-      renderAll();
-      scheduleSave();
-    });
-    $('time-input').addEventListener('change', function () {
-      var match = /^(\d{1,2}):(\d{2})$/.exec(this.value);
-      if (!match) { return; }
-      var hour = Math.max(0, Math.min(23, parseInt(match[1], 10)));
-      var minute = Math.max(0, Math.min(59, parseInt(match[2], 10)));
-      state.current.minutes = hour * 60 + minute;
-      $('time-range').value = state.current.minutes;
-      renderAll();
-      scheduleSave();
-    });
-    $('now').addEventListener('click', function () {
-      var c = state.current;
-      var parts;
-      if (!c.autoTz && c.offset !== null && c.offset !== undefined) {
-        var shifted = new Date(Date.now() + c.offset * 60000);
-        parts = {
-          year: shifted.getUTCFullYear(), month: shifted.getUTCMonth() + 1, day: shifted.getUTCDate(),
-          hour: shifted.getUTCHours(), minute: shifted.getUTCMinutes()
-        };
-      } else if (c.tz) {
-        parts = SolGeo.nowParts(c.tz);
-      } else {
-        var local = new Date();
-        parts = {
-          year: local.getFullYear(), month: local.getMonth() + 1, day: local.getDate(),
-          hour: local.getHours(), minute: local.getMinutes()
-        };
-      }
-      c.date = dateValue(parts);
-      c.minutes = parts.hour * 60 + parts.minute;
-      syncInputs();
-      renderAll();
-      scheduleSave();
-    });
-
-    ['height', 'width', 'depth', 'bearing'].forEach(function (id) {
-      $(id).addEventListener('change', function () {
-        var value = parseFloat(this.value);
-        if (!isFinite(value)) { return; }
-        if (id === 'bearing') {
-          value = Math.max(0, Math.min(360, value));
-        } else if (value <= 0 || value > 10000) {
-          showError(t('invalidNumber'));
-          return;
-        }
-        state.current[id] = value;
-        this.value = value;
-        renderAll();
-        scheduleSave();
-        clearError();
-      });
-    });
+    $('now').addEventListener('click', setNow);
     $('season-arcs').addEventListener('change', function () {
       state.settings.seasonArcs = this.checked;
       renderAll();
       scheduleSave();
     });
+
+    $('table-events-tab').addEventListener('click', function () {
+      tableMode = 'events';
+      renderAll();
+    });
+    $('table-hourly-tab').addEventListener('click', function () {
+      tableMode = 'hourly';
+      renderAll();
+    });
+    var periods = document.querySelectorAll('#hour-periods button');
+    for (var p = 0; p < periods.length; p += 1) {
+      periods[p].addEventListener('click', function () {
+        tableHourStart = parseInt(this.getAttribute('data-start'), 10) || 0;
+        tableMode = 'hourly';
+        renderAll();
+      });
+    }
 
     var tabs = document.querySelectorAll('.view-tabs button');
     for (var i = 0; i < tabs.length; i += 1) {
@@ -2006,18 +2260,6 @@
     }
 
     $('save-reading').addEventListener('click', saveReadingDialog);
-    $('clear-readings').addEventListener('click', clearReadings);
-    $('toggle-history').addEventListener('click', function () {
-      historyOpen = !historyOpen;
-      $('history-body').hidden = !historyOpen;
-      this.setAttribute('aria-expanded', historyOpen ? 'true' : 'false');
-      var use = this.querySelector('use');
-      if (use) {
-        var target = 'shared-icons.svg#' + (historyOpen ? 'collapse' : 'expand');
-        use.setAttribute('href', target);
-        use.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', target);
-      }
-    });
     $('export-png').addEventListener('click', function () { exportSvg('shadow-svg', 'png'); });
     $('export-pdf').addEventListener('click', function () { exportSvg('shadow-svg', 'pdf'); });
     $('export-path-png').addEventListener('click', function () { exportSvg('path-svg', 'png'); });
@@ -2036,6 +2278,11 @@
     $('error-dismiss').addEventListener('click', clearError);
     global.addEventListener('beforeunload', saveNow);
     global.addEventListener('pagehide', saveNow);
+    global.addEventListener('resize', setViewportHeight);
+    global.addEventListener('orientationchange', setViewportHeight);
+    if (global.visualViewport && global.visualViewport.addEventListener) {
+      global.visualViewport.addEventListener('resize', setViewportHeight);
+    }
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') {
         saveNow();
@@ -2066,12 +2313,14 @@
   }
 
   function init() {
+    setViewportHeight();
     state = SolStore.load();
     stateRaw = currentRaw();
     currentLang = state.settings.language || SolI18n.detect();
     SolI18n.setLanguage(currentLang);
     applyTheme();
     SolI18n.apply(document);
+    tableHourStart = Math.floor(currentTimeParts().minutes / 360) * 6;
     bind();
     syncInputs();
     renderSavedPlaces('');

@@ -1,6 +1,7 @@
 # Sol design and approved scope
 
-Decisions recorded on 2026-12-09 from the clarification questions.
+Decisions recorded on 2026-12-09 from the clarification questions. The
+single-screen layout and dialogs were revised on 2026-12-10.
 
 ## Purpose
 
@@ -19,19 +20,24 @@ product. Values are geometric planning estimates.
 
 ## Views
 
+The app shell is fixed to the viewport. The page itself never scrolls; only
+bounded panes (the hourly table, dialog bodies and long reading lists) may
+scroll internally. Secondary controls are grouped in dialogs so the active view
+keeps as much of the screen as possible.
+
 - **Shadow compass** is the main screen. It shows the selected place and time,
   the sun’s azimuth/altitude and the shadow of a rectangular object with height,
-  width, depth and facing bearing.
+  width, depth and facing bearing. Object dimensions open from the sliders
+  button.
 - **Sun path** is a 2D SVG polar/azimuth-altitude chart. It can overlay June
   solstice, December solstice and equinox arcs.
 - **Timeline** shows sunrise, sunset, solar noon, golden and blue hours and
   civil/nautical/astronomical twilight on a 24-hour bar and list.
 - **Table** shows event times and hourly azimuth, altitude, shadow length and
-  shadow direction.
+  shadow direction. Hourly values are split into 00–06, 06–12, 12–18 and
+  18–24 blocks, so all 24 hours are reachable without scrolling.
 
-All five view types are present; the tab layout keeps the page within the
-viewport on narrow screens. The only horizontal scrolling is inside the bounded
-data-table container.
+Location, date/time, object size, timezone and saved readings open in dialogs.
 
 ## Location and time
 
@@ -39,9 +45,9 @@ data-table container.
   search, manual latitude/longitude and saved places.
 - Up to 100 named places are stored locally, with coordinates, timezone and
   object defaults.
-- Date and time can be any date from 1900 to 2100, past or future. The time
-  control is a scrubber plus an exact time field; “Now” uses the selected place’s
-  zone.
+- Date and time can be any date from 1900 to 2100, past or future. The date/time
+  dialog has a scrubber and an exact time field; the context bar repeats the
+  current date and time, and “Now” uses the selected place’s zone.
 - Timezone: automatic from the bundled `tz-lookup` database where possible,
   with a manual UTC offset override. Daylight-saving offsets come from the
   browser’s `Intl` data. Events use the offset at local noon; a transition day
@@ -86,6 +92,9 @@ data-table container.
 ## Visual and platform choices
 
 - Own identity: warm paper/navy/amber light theme and a deep-navy dark theme.
+- Single-screen shell: header, context bar, tabs, the active view and a compact
+  status line fill the viewport. The shell height follows the browser’s visible
+  viewport; no page-level scrolling is allowed.
 - Light, dark and system themes; the preference is backed up.
 - English and European Portuguese with the shared flag pull-down after Settings.
 - Shared 2 px control / 4 px panel corners, 44 px touch targets, shared helper
